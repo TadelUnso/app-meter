@@ -9,10 +9,8 @@ jobs:
     runs-on: macos-15
     permissions:
       contents: write
-    env:
-      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       # Everything here is cheap to check and expensive to get wrong: a release
       # that ships with a stale version string, or one Sparkle cannot verify,
