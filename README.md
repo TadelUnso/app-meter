@@ -6,9 +6,8 @@
 
 **App Meter** is a macOS desktop widget for app developers: the lifetime install
 count of every app you publish, and how much it grew today — App Store and
-Google Play side by side, right on your desktop. Native Swift + SwiftUI, a
-borderless window living at desktop level, above the wallpaper and below
-application windows.
+Google Play side by side, right on your desktop. Native Swift + SwiftUI, shown
+as a real macOS WidgetKit widget fed by a small menu bar app.
 
 <img src="assets/widget.png" width="520" alt="App Meter on the desktop">
 
@@ -38,13 +37,12 @@ the reports Apple and Google produce for you, using credentials you supply.
 - Either store works on its own — configure only the one you publish to
 - Errors ride under the figures, never in place of them: one store failing does
   not blank the other's numbers
-- Visible on all Spaces, ignored by Mission Control and ⌘Tab, stays below
-  regular windows
-- Drag it anywhere; position is remembered across launches
-- Resizable: drag either side edge (320–900 pt), saved across launches
-- 🔒 Clickable lock icon (plus a "Lock position" menu item) pins both position
-  and size
-- On screen for as long as the app runs; quit from the menu bar to close it
+- A native desktop widget in two sizes: medium holds two apps, large holds
+  six; any more are counted in a "+N more" line
+- Click the widget to open Settings — the way in when macOS hides the menu
+  bar icon
+- The app fetches and the widget only draws: after the app quits the widget
+  keeps the last figures and its "N min ago" line keeps counting
 - Launch at login toggle; no Dock icon
 
 ## Requirements
@@ -64,6 +62,10 @@ the reports Apple and Google produce for you, using credentials you supply.
 make app
 open "dist/App Meter.app"   # or move it to /Applications
 ```
+
+Then add the widget: right-click an empty spot on the desktop, choose **Edit
+Widgets…**, search for **App Meter** and drag the medium or large size onto
+the desktop. Keep the app running — it fetches the figures the widget shows.
 
 ## Setup
 
@@ -156,6 +158,7 @@ check on demand from the menu bar icon → **Check for Updates…**.
 ```bash
 defaults delete com.sbezbabnykh.app-meter
 rm -rf ~/Library/Application\ Support/App\ Meter
+rm -rf ~/Library/Group\ Containers/857G9GD9Z3.com.sbezbabnykh.app-meter
 ```
 
 The two credentials stay in the login Keychain until you delete them in
@@ -179,9 +182,16 @@ make test   # run the test suite
 > a bare `swift test` silently runs zero tests and exits 0 — the Makefile passes
 > the toolchain flags required for Swift Testing from Command Line Tools.
 
-`make app` assembles a bundle signed ad-hoc. That is enough to run it yourself
-and not enough to hand to anyone else — Gatekeeper wants a Developer ID and a
-notarisation ticket, which only the release workflow produces.
+`make app` signs the bundle with your **Apple Development** identity: macOS will
+not load a widget from an ad-hoc signed bundle. Use `make app SIGN="…"` for
+another identity; `SIGN=-` (what CI does) still builds, but the widget will not
+appear. Either way the bundle is not enough to hand to anyone else — Gatekeeper
+wants a Developer ID and a notarisation ticket, which only the release workflow
+produces.
+
+SwiftPM has no app-extension product, so the widget is an executable target
+(`AppMeterWidgetExtension`, linked with `-e _NSExtensionMain`) that `make app`
+and the release workflow wrap into `Contents/PlugIns/AppMeterWidgetExtension.appex`.
 
 ## Release
 
@@ -226,7 +236,10 @@ Sources/AppMeterCore/        — library
     GooglePlayClient         —   Cloud Storage reads, UTF-16 CSV parsing
   Views/                     — the panel: adaptive layout, settings window
   FiguresModel               — polling, per-store failure isolation
-Sources/AppMeter/            — app shell: desktop window, menu bar, Sparkle
+  WidgetSnapshot             — what the app hands the widget, via the App Group
+Sources/AppMeter/            — app shell: menu bar, Sparkle, widget sync
+Sources/AppMeterWidgetExtension/ — the WidgetKit extension: reads the snapshot,
+                               never the network or the Keychain
 Tests/AppMeterCoreTests/     — the test suite
 ```
 
