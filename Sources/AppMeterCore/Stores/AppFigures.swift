@@ -1,7 +1,7 @@
 import Foundation
 
 /// Which store a figure came from.
-public enum Store: String, Equatable, Sendable, CaseIterable {
+public enum Store: String, Equatable, Sendable, CaseIterable, Codable {
     case appStore
     case googlePlay
 }
@@ -12,7 +12,7 @@ public enum Store: String, Equatable, Sendable, CaseIterable {
 /// Deliberately not optional-per-field: an app either has figures for a store or
 /// has no entry for it at all. A half-filled row would have to be rendered as
 /// something, and every choice there reads as a real number.
-public struct AppFigures: Equatable, Sendable, Identifiable {
+public struct AppFigures: Equatable, Sendable, Identifiable, Codable {
     /// Bundle id on Apple, package name on Google. Stable across renames, which
     /// the display name is not.
     public let id: String
