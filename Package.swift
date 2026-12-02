@@ -7,6 +7,7 @@ let package = Package(
     products: [
         .library(name: "AppMeterCore", targets: ["AppMeterCore"]),
         .executable(name: "AppMeter", targets: ["AppMeter"]),
+        .executable(name: "AppMeterWidgetExtension", targets: ["AppMeterWidgetExtension"]),
     ],
     dependencies: [
         // The one third-party dependency, and a deliberate exception to this
@@ -28,6 +29,29 @@ let package = Package(
             ],
             path: "Sources/AppMeter",
             swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
+        // The WidgetKit extension. SwiftPM has no app-extension product type,
+        // so it is built as an executable and wrapped into
+        // Contents/PlugIns/AppMeterWidgetExtension.appex by `make app` and
+        // the release workflow.
+        .executableTarget(
+            name: "AppMeterWidgetExtension",
+            dependencies: ["AppMeterCore"],
+            path: "Sources/AppMeterWidgetExtension",
+            swiftSettings: [
+                .swiftLanguageMode(.v5),
+                .unsafeFlags(["-application-extension"]),
+            ],
+            linkerSettings: [
+                .unsafeFlags([
+                    "-Xlinker", "-application_extension",
+                    // Xcode links extensions with this entry point. With
+                    // Swift's own `main` the process traps inside
+                    // ExtensionFoundation's bootstrap before WidgetKit ever
+                    // gets to load the widget.
+                    "-Xlinker", "-e", "-Xlinker", "_NSExtensionMain",
+                ]),
+            ]
         ),
         .testTarget(
             name: "AppMeterCoreTests",

@@ -41,8 +41,21 @@ public final class FiguresModel: ObservableObject {
 
     /// Fixed, made-up figures instead of the network. For screenshots — the
     /// README must not publish the developer's real install counts.
-    static var isDemo: Bool {
+    public static var isDemo: Bool {
         ProcessInfo.processInfo.environment["APP_METER_DEMO"] == "1"
+    }
+
+    /// Starts from the figures the widget was last given, before the first
+    /// refresh. Every launch otherwise begins empty, and a first refresh where
+    /// a store fails — no network yet at login — would publish that emptiness
+    /// over the widget's last good figures. Seeded, each store keeps its
+    /// figures until it answers again, exactly as between two polls; a store
+    /// whose credentials are gone is still cleared by `refresh()`.
+    public func seed(from snapshot: WidgetSnapshot) {
+        guard !snapshot.isDemo else { return }
+        byStore = Self.split(snapshot.rows)
+        rows = snapshot.rows
+        lastRefresh = snapshot.lastRefresh
     }
 
     /// Begins polling. Safe to call again — the timer is rebuilt, which is how
@@ -168,6 +181,14 @@ public final class FiguresModel: ObservableObject {
         else { return nil }
 
         return "Google Play reports are stale — oldest data is \(Fmt.day(oldest))."
+    }
+
+    /// The inverse of `rows(_:)`: each row's figures back under their store.
+    nonisolated static func split(_ rows: [AppRow]) -> [Store: [AppFigures]] {
+        [
+            .appStore: rows.compactMap(\.appStore),
+            .googlePlay: rows.compactMap(\.googlePlay),
+        ]
     }
 
     /// Both stores' figures as one row per app, sorted by name.

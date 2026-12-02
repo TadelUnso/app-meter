@@ -21,5 +21,8 @@ jobs:
         run: swift build
       - name: Test
         run: make test
+      # CI has no signing identity. An ad-hoc signed widget will not load,
+      # but this still proves the bundle and its widget extension assemble
+      # and sign.
       - name: Assemble app bundle
-        run: make app
+        run: make app SIGN=-

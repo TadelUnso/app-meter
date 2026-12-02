@@ -5,7 +5,7 @@ import Foundation
 /// The identity is the bundle id, which Play calls the package name — the one
 /// field both stores publish for the same app. An app whose two stores disagree
 /// about it is two rows, which is the honest answer rather than a guess.
-public struct AppRow: Equatable, Sendable, Identifiable {
+public struct AppRow: Equatable, Sendable, Identifiable, Codable {
     public let id: String
     public let name: String
     public let appStore: AppFigures?

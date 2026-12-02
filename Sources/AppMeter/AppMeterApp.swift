@@ -13,8 +13,9 @@ struct AppMeterApp: App {
     /// because `MenuBarExtra` gives its status item `.terminationOnRemoval`:
     /// when macOS declines to show the icon — a full menu bar, or the item
     /// landing on Control Center's blocked list — AppKit reads that as "the
-    /// user threw the icon away" and quits the app. This widget lives on the
-    /// desktop, so losing the icon must cost the menu, not the widget.
+    /// user threw the icon away" and quits the app. The app has to keep running
+    /// to feed the desktop widget, so losing the icon must cost the menu, not
+    /// the figures.
     var body: some Scene {
         Settings {
             SettingsView()
@@ -22,35 +23,12 @@ struct AppMeterApp: App {
     }
 }
 
-private var isDraggingAllowed: Bool {
-    !UserDefaults.standard.bool(forKey: WidgetSettings.positionLockedKey)
-}
-
-/// mouseDownCanMoveWindow == false disables AppKit's built-in auto-drag, which
-/// would ignore the lock; dragging goes only through DesktopWindow.mouseDown.
-final class WidgetHostingView<Content: View>: NSHostingView<Content> {
-    override var mouseDownCanMoveWindow: Bool { false }
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-}
-
-/// Borderless desktop-level window: never steals focus, draggable unless locked.
-final class DesktopWindow: NSWindow {
-    override var canBecomeKey: Bool { false }
-    override var canBecomeMain: Bool { false }
-
-    override func mouseDown(with event: NSEvent) {
-        if event.type == .leftMouseDown, isDraggingAllowed {
-            performDrag(with: event)
-        } else {
-            super.mouseDown(with: event)
-        }
-    }
-}
-
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private var window: DesktopWindow?
     private var statusItem: NSStatusItem?
+    private let model = FiguresModel()
+    private lazy var widgetSync = WidgetSync(model: model)
+    private var intervalWatcher = RefreshIntervalWatcher(initial: AppDelegate.storedRefreshInterval)
 
     /// Sparkle updater. `startingUpdater: true` kicks off the background check
     /// on launch; the menu's "Check for Updates…" item drives it manually.
@@ -65,39 +43,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         installStatusItem()
 
-        let window = DesktopWindow(
-            contentRect: NSRect(x: 0, y: 0, width: WidgetSettings.defaultWidth, height: 200),
-            styleMask: [.borderless],
-            backing: .buffered,
-            defer: false
-        )
-        // One level above the Finder desktop icon window: below it, Finder's
-        // transparent full-screen window swallows every click and the widget
-        // cannot be dragged.
-        window.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
-        window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
-        window.backgroundColor = .clear
-        window.isOpaque = false
-        window.hasShadow = false
-
-        window.contentView = WidgetHostingView(
-            rootView: WidgetRootView(
-                onHeightChange: { [weak self] height in
-                    MainActor.assumeIsolated { self?.setHeight(height) }
-                },
-                onMenu: { [weak self] in
-                    MainActor.assumeIsolated { self?.showMenuAtCursor() }
-                }
-            )
-        )
-
-        // Centre first, then attach the autosave name so a stored frame wins.
-        window.center()
-        window.setFrameAutosaveName("AppMeterWindow")
-
-        self.window = window
-        syncWindowSize()
-        window.orderFrontRegardless()
+        // Demo mode leaves lastRefresh nil on purpose; a seeded real refresh
+        // time would put a freshness line under the fixture figures.
+        if !FiguresModel.isDemo, let previous = WidgetSnapshotStore.load() {
+            model.seed(from: previous)
+        }
+        model.start()
+        widgetSync.start()
 
         if SalesDump.isEnabled {
             Task { await SalesDump.run() }
@@ -108,10 +60,71 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.syncWindowSize()
-            }
+            MainActor.assumeIsolated { self?.restartIfIntervalChanged() }
         }
+
+        // A desktop widget cannot place itself: on a fresh install nothing
+        // appears, and after the update from 0.1.2 the old panel simply
+        // vanishes. Say once, in words that fit both, where the figures are.
+        if !UserDefaults.standard.bool(forKey: Self.addWidgetHelpShownKey) {
+            UserDefaults.standard.set(true, forKey: Self.addWidgetHelpShownKey)
+            showAddWidgetHelp()
+        }
+    }
+
+    /// Read the way `FiguresModel.start()` reads it, so the two agree on what
+    /// "unchanged" means.
+    private static var storedRefreshInterval: Double {
+        UserDefaults.standard.object(forKey: WidgetSettings.refreshIntervalKey) as? Double
+            ?? WidgetSettings.defaultRefreshInterval
+    }
+
+    /// Every UserDefaults write lands in the observer, and `start()` fires a
+    /// refresh against both stores — so it runs only when the interval moved.
+    private func restartIfIntervalChanged() {
+        if intervalWatcher.changed(to: Self.storedRefreshInterval) {
+            model.start()
+        }
+    }
+
+    /// The widget's click target (`appmeter://menu`). macOS can decline to
+    /// show the menu bar icon — a full menu bar is enough — and then a click on
+    /// the widget is the only way left to Settings, updates or Quit.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        if urls.contains(where: { $0.scheme == "appmeter" && $0.host == "menu" }) {
+            showMenuAtCursor()
+        }
+    }
+
+    /// The status item's menu, popped up where the user just clicked.
+    ///
+    /// A fresh `NSMenu` per invocation, not the status item's: AppKit tracks a
+    /// menu that is currently open, and lending out the one already owned by
+    /// the status item invites the two presentations to fight over it.
+    private func showMenuAtCursor() {
+        let menu = NSMenu()
+        menu.delegate = self
+        // An accessory app is never the active application, and an unactivated
+        // menu swallows the first click that would otherwise pick an item.
+        NSApp.activate(ignoringOtherApps: true)
+        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+    }
+
+    private static let addWidgetHelpShownKey = "addWidgetHelpShown"
+
+    @objc private func showAddWidgetHelp() {
+        let alert = NSAlert()
+        alert.messageText = "Add App Meter to your desktop"
+        alert.informativeText = """
+        App Meter shows its figures in a macOS desktop widget.
+
+        Right-click an empty spot on the desktop, choose “Edit Widgets…”, \
+        search for “App Meter” and drag it onto the desktop.
+
+        Keep this app running: it fetches the figures the widget shows.
+        """
+        NSApp.activate(ignoringOtherApps: true)
+        alert.runModal()
     }
 
     /// A system symbol instead of a hand-drawn path: SF Symbols are hinted by
@@ -135,7 +148,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// AppKit offers are `.removalAllowed` and `.terminationOnRemoval`, and
     /// `MenuBarExtra` sets both. That is what made a hidden icon fatal — macOS
     /// asking the item to stop being visible is delivered as a removal, and the
-    /// app then quits before the desktop panel has drawn. With no behavior
+    /// app then quits and the widget stops being fed. With no behavior
     /// flags the item is never treated as removable, so a menu bar that has no
     /// room for it costs the menu and nothing else.
     private func installStatusItem() {
@@ -149,98 +162,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem = item
     }
 
-    /// The same menu, opened from the widget's own gear button.
-    ///
-    /// The gear exists because the menu bar icon is not guaranteed to be there:
-    /// when macOS blocks it, this is the only way left to reach Settings,
-    /// updates, or Quit. Popping up at the cursor rather than under the button
-    /// keeps the panel from needing to report its own screen coordinates back
-    /// to the shell for the one case where a menu is opened.
-    ///
-    /// A fresh `NSMenu` per invocation, not the status item's: AppKit tracks a
-    /// menu that is currently open, and lending out the one already owned by
-    /// the status item invites the two presentations to fight over it.
-    private func showMenuAtCursor() {
-        let menu = NSMenu()
-        menu.delegate = self
-        // An accessory app is never the active application, and an unactivated
-        // menu swallows the first click that would otherwise pick an item.
-        NSApp.activate(ignoringOtherApps: true)
-        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
-    }
-
-    /// The height SwiftUI last measured for its own content. Nil until the
-    /// first layout, when the window keeps whatever height it launched with.
-    private var contentHeight: CGFloat?
-    private var isResizing = false
-
-    private func syncWindowSize() {
-        applyGeometry()
-    }
-
-    private func setHeight(_ height: CGFloat) {
-        guard height > 0 else { return }
-        contentHeight = height
-        applyGeometry()
-    }
-
-    /// The single place the window's frame is set, composed from the two
-    /// independent inputs: the width the user stored, and the height SwiftUI
-    /// measured.
-    ///
-    /// Keeping it in one function is what makes it safe to call from both the
-    /// defaults observer and the height reporter. The trailing guard makes a
-    /// repeat call a no-op, so nothing here can oscillate.
-    ///
-    /// AppKit anchors a resize to the window's bottom-left, which would make the
-    /// panel appear to crawl up the screen as it grows. Re-pinning the top-left
-    /// keeps it where the user put it, whichever edge they dragged.
-    private func applyGeometry() {
-        guard let window else { return }
-
-        // Resizing lays the hosting view out again, which reports a new height
-        // through setHeight while this call is still on the stack. Re-entering
-        // must be deferred rather than dropped: dropping loses the correction
-        // for good, and the height then stays wrong until something unrelated
-        // moves it.
-        guard !isResizing else {
-            DispatchQueue.main.async { [weak self] in
-                MainActor.assumeIsolated { self?.applyGeometry() }
-            }
-            return
-        }
-
-        let width = WidgetSettings.width(in: .standard)
-        let height = contentHeight ?? window.frame.height
-        guard height > 0 else { return }
-        guard abs(window.frame.width - width) > 0.5 || abs(window.frame.height - height) > 0.5 else { return }
-
-        isResizing = true
-        defer { isResizing = false }
-
-        let top = window.frame.maxY
-        window.setContentSize(NSSize(width: width, height: height))
-        var moved = window.frame
-        moved.origin.y = top - moved.height
-        window.setFrameOrigin(moved.origin)
-
-        if AppDelegate.logsGeometry {
-            NSLog("[geom] want %.1fx%.1f -> frame %@", width, height, NSStringFromRect(window.frame))
-        }
-    }
-
-    /// Set APP_METER_LOG_GEOMETRY=1 to trace every window resize. Off by
-    /// default: this fires on every frame of a resize drag.
-    static let logsGeometry = ProcessInfo.processInfo.environment["APP_METER_LOG_GEOMETRY"] == "1"
 }
 
 /// The menu, rebuilt on every open.
 ///
-/// Rebuilding rather than toggling stored items is what keeps the two entry
-/// points — the menu bar icon and the widget's gear — showing the same state
-/// without either of them owning it: the lock, the login registration and
-/// Sparkle's readiness are all read fresh from the thing that actually holds
-/// them.
+/// Rebuilding rather than toggling stored items keeps it showing the real
+/// state without owning it: the login registration and Sparkle's readiness
+/// are read fresh from the thing that actually holds them.
 extension AppDelegate: NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
@@ -252,6 +180,7 @@ extension AppDelegate: NSMenuDelegate {
 
         menu.addItem(makeItem("App Meter v\(CoreInfo.version) — GitHub", #selector(openRepositoryPage)))
         menu.addItem(makeItem("Report an Issue", #selector(openIssuesPage)))
+        menu.addItem(makeItem("Support on Ko-fi ☕", #selector(openKofi)))
 
         let updates = makeItem("Check for Updates…", #selector(checkForUpdates))
         updates.isEnabled = updaterController.updater.canCheckForUpdates
@@ -259,9 +188,7 @@ extension AppDelegate: NSMenuDelegate {
 
         menu.addItem(.separator())
 
-        let lock = makeItem("Lock position", #selector(togglePositionLock))
-        lock.state = UserDefaults.standard.bool(forKey: WidgetSettings.positionLockedKey) ? .on : .off
-        menu.addItem(lock)
+        menu.addItem(makeItem("How to Add the Widget…", #selector(showAddWidgetHelp)))
 
         let login = makeItem("Launch at login", #selector(toggleLaunchAtLogin))
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
@@ -291,10 +218,8 @@ extension AppDelegate: NSMenuDelegate {
         updaterController.updater.checkForUpdates()
     }
 
-    @objc private func togglePositionLock() {
-        let defaults = UserDefaults.standard
-        defaults.set(!defaults.bool(forKey: WidgetSettings.positionLockedKey),
-                     forKey: WidgetSettings.positionLockedKey)
+    @objc private func openKofi() {
+        NSWorkspace.shared.open(URL(string: "https://ko-fi.com/tadel_unso")!)
     }
 
     /// Registration only works from a real .app bundle; from a bare

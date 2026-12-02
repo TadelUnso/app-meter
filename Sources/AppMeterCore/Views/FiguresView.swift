@@ -188,11 +188,19 @@ private struct StoreLine: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6 * scale) {
-            Text(figures.store.label)
-                .font(Theme.label(scale: scale))
-                .foregroundStyle(figures.store.tint)
-                .frame(width: 66 * scale, alignment: .leading)
-                .lineLimit(1)
+            // The column is as wide as the longest label actually renders,
+            // so the figures line up across a card's lines without a guessed
+            // width — a fixed 66 pt cut "GOOGLE PLAY" short inside WidgetKit.
+            ZStack(alignment: .leading) {
+                ForEach(Store.allCases, id: \.self) { store in
+                    Text(store.label).hidden()
+                }
+                Text(figures.store.label)
+                    .foregroundStyle(figures.store.tint)
+            }
+            .font(Theme.label(scale: scale))
+            .lineLimit(1)
+            .fixedSize()
 
             // Theme.value grew from 42 to 63pt for the single-app tile; the
             // multiplier here is trimmed from 0.45 to 0.3 to hold this line's
