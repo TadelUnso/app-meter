@@ -6,6 +6,11 @@ TESTFLAGS = -Xswiftc -F -Xswiftc $(FRAMEWORKS)
 
 APP_NAME = App Meter
 DIST = dist/$(APP_NAME).app
+APPEX = $(DIST)/Contents/PlugIns/AppMeterWidgetExtension.appex
+
+# macOS will not load a widget from an ad-hoc signed bundle, so local builds
+# sign with a real identity. Override for another one: make app SIGN="…"
+SIGN ?= Apple Development
 
 .PHONY: run test app clean
 
@@ -28,8 +33,14 @@ app:
 	mkdir -p "$(DIST)/Contents/Frameworks"
 	cp -R .build/release/Sparkle.framework "$(DIST)/Contents/Frameworks/Sparkle.framework"
 	install_name_tool -add_rpath "@executable_path/../Frameworks" "$(DIST)/Contents/MacOS/AppMeter"
-	codesign --force --sign - "$(DIST)/Contents/Frameworks/Sparkle.framework"
-	codesign --force --sign - "$(DIST)"
+	mkdir -p "$(APPEX)/Contents/MacOS"
+	cp .build/release/AppMeterWidgetExtension "$(APPEX)/Contents/MacOS/AppMeterWidgetExtension"
+	cp Resources/Widget-Info.plist "$(APPEX)/Contents/Info.plist"
+	plutil -replace CFBundleShortVersionString -string "$$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)" "$(APPEX)/Contents/Info.plist"
+	plutil -replace CFBundleVersion -string "$$(plutil -extract CFBundleVersion raw Resources/Info.plist)" "$(APPEX)/Contents/Info.plist"
+	codesign --force --sign "$(SIGN)" "$(DIST)/Contents/Frameworks/Sparkle.framework"
+	codesign --force --options runtime --entitlements Resources/Widget.entitlements --sign "$(SIGN)" "$(APPEX)"
+	codesign --force --options runtime --entitlements Resources/App.entitlements --sign "$(SIGN)" "$(DIST)"
 	@echo "Done: $(DIST)"
 
 clean:

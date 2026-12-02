@@ -77,8 +77,8 @@ jobs:
       - name: Build release binary
         run: swift build -c release --disable-sandbox
 
-      # `make app` assembles the same bundle with an ad-hoc signature, which is
-      # right for a local build and useless for distribution. The assembly is
+      # `make app` assembles the same bundle with a development signature, which
+      # is right for a local build and useless for distribution. The assembly is
       # repeated here rather than parameterised because the signing below is not
       # one identity swap: Sparkle's nested helpers each need the hardened
       # runtime and their own pass, inside-out.
@@ -96,6 +96,14 @@ jobs:
           cp -R .build/release/Sparkle.framework "$APP/Contents/Frameworks/Sparkle.framework"
           install_name_tool -add_rpath "@executable_path/../Frameworks" "$APP/Contents/MacOS/AppMeter"
 
+          # The WidgetKit extension, built by SwiftPM as a plain executable.
+          APPEX="$APP/Contents/PlugIns/AppMeterWidgetExtension.appex"
+          mkdir -p "$APPEX/Contents/MacOS"
+          cp .build/release/AppMeterWidgetExtension "$APPEX/Contents/MacOS/AppMeterWidgetExtension"
+          cp Resources/Widget-Info.plist "$APPEX/Contents/Info.plist"
+          plutil -replace CFBundleShortVersionString -string "$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)" "$APPEX/Contents/Info.plist"
+          plutil -replace CFBundleVersion -string "$(plutil -extract CFBundleVersion raw Resources/Info.plist)" "$APPEX/Contents/Info.plist"
+
           SIGN="Developer ID Application: Serhii Bezbabnykh ($APPLE_TEAM_ID)"
           SPARKLE="$APP/Contents/Frameworks/Sparkle.framework/Versions/B"
 
@@ -107,7 +115,12 @@ jobs:
           codesign --force --options runtime --sign "$SIGN" "$SPARKLE/Updater.app"
           codesign --force --options runtime --sign "$SIGN" \
             "$APP/Contents/Frameworks/Sparkle.framework"
-          codesign --force --options runtime --sign "$SIGN" "$APP"
+          # The extension must be sandboxed; both share the App Group the
+          # snapshot file lives in.
+          codesign --force --options runtime --entitlements Resources/Widget.entitlements \
+            --sign "$SIGN" "$APPEX"
+          codesign --force --options runtime --entitlements Resources/App.entitlements \
+            --sign "$SIGN" "$APP"
 
       - name: Create DMG
         run: |
