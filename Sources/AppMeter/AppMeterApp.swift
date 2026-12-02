@@ -43,7 +43,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         installStatusItem()
 
-        if let previous = WidgetSnapshotStore.load() {
+        // Demo mode leaves lastRefresh nil on purpose; a seeded real refresh
+        // time would put a freshness line under the fixture figures.
+        if !FiguresModel.isDemo, let previous = WidgetSnapshotStore.load() {
             model.seed(from: previous)
         }
         model.start()

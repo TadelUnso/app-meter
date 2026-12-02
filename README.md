@@ -9,7 +9,7 @@ count of every app you publish, and how much it grew today — App Store and
 Google Play side by side, right on your desktop. Native Swift + SwiftUI, shown
 as a real macOS WidgetKit widget fed by a small menu bar app.
 
-<img src="assets/widget.png" width="520" alt="App Meter on the desktop">
+<img src="assets/widget.png" width="377" alt="The App Meter widget on the desktop">
 
 Figures come from your own developer accounts. Neither store publishes exact
 install counts publicly, so App Meter cannot work from a store link: it reads
