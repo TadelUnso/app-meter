@@ -100,3 +100,56 @@ struct FiguresModelSeedingTests {
         #expect(FiguresModel.rows(FiguresModel.split(rows)) == rows)
     }
 }
+
+@Suite("WidgetSnapshot demo and reloads")
+struct WidgetSnapshotDemoAndReloadTests {
+    private static let row = AppRow(
+        id: "x", name: "X",
+        appStore: AppFigures(id: "x", name: "X", store: .appStore, lifetime: 1, today: 0, asOf: nil),
+        googlePlay: nil
+    )
+    private static let t0 = Date(timeIntervalSince1970: 1_700_000_000)
+
+    /// A file written before the flag existed still loads, as not-demo.
+    @Test func snapshotWithoutTheDemoFlagDecodesAsReal() throws {
+        let json = #"{"rows":[],"problems":[],"isLoading":false}"#
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("old-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try Data(json.utf8).write(to: url)
+        #expect(WidgetSnapshotStore.load(from: url)?.isDemo == false)
+    }
+
+    /// Screenshot figures must not survive into the next real run.
+    @MainActor @Test func seedingIgnoresADemoSnapshot() {
+        let model = FiguresModel()
+        model.seed(from: WidgetSnapshot(rows: [Self.row], problems: [], isLoading: false, lastRefresh: Self.t0, isDemo: true))
+        #expect(model.rows.isEmpty)
+        #expect(model.lastRefresh == nil)
+    }
+
+    @Test func firstSnapshotReloads() {
+        let s = WidgetSnapshot(rows: [Self.row], problems: [], isLoading: false, lastRefresh: Self.t0)
+        #expect(s.needsReload(after: nil, lastReload: nil, now: Self.t0))
+    }
+
+    @Test func changedFiguresReloadAtOnce() {
+        let old = WidgetSnapshot(rows: [], problems: [], isLoading: false, lastRefresh: Self.t0)
+        let new = WidgetSnapshot(rows: [Self.row], problems: [], isLoading: false, lastRefresh: Self.t0 + 60)
+        #expect(new.needsReload(after: old, lastReload: Self.t0, now: Self.t0 + 60))
+    }
+
+    @Test func changedProblemsReloadAtOnce() {
+        let old = WidgetSnapshot(rows: [Self.row], problems: [], isLoading: false, lastRefresh: Self.t0)
+        let new = WidgetSnapshot(rows: [Self.row], problems: ["x"], isLoading: false, lastRefresh: Self.t0)
+        #expect(new.needsReload(after: old, lastReload: Self.t0, now: Self.t0 + 60))
+    }
+
+    /// Only the refresh time moved: the widget's own hourly timeline re-reads
+    /// the file anyway, so a reload is spent at most once an hour.
+    @Test func aNewRefreshTimeAloneReloadsAtMostHourly() {
+        let old = WidgetSnapshot(rows: [Self.row], problems: [], isLoading: false, lastRefresh: Self.t0)
+        let new = WidgetSnapshot(rows: [Self.row], problems: [], isLoading: false, lastRefresh: Self.t0 + 900)
+        #expect(!new.needsReload(after: old, lastReload: Self.t0, now: Self.t0 + 900))
+        #expect(new.needsReload(after: old, lastReload: Self.t0, now: Self.t0 + 3600))
+    }
+}

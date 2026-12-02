@@ -61,9 +61,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated { self?.restartIfIntervalChanged() }
         }
 
-        // Up to 0.1.2 the app drew its own panel on the desktop. A desktop
-        // widget cannot place itself, so after the update the panel simply
-        // vanishes — say once where it went and how to get it back.
+        // A desktop widget cannot place itself: on a fresh install nothing
+        // appears, and after the update from 0.1.2 the old panel simply
+        // vanishes. Say once, in words that fit both, where the figures are.
         if !UserDefaults.standard.bool(forKey: Self.addWidgetHelpShownKey) {
             UserDefaults.standard.set(true, forKey: Self.addWidgetHelpShownKey)
             showAddWidgetHelp()
@@ -114,7 +114,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let alert = NSAlert()
         alert.messageText = "Add App Meter to your desktop"
         alert.informativeText = """
-        The panel now lives in a native macOS widget.
+        App Meter shows its figures in a macOS desktop widget.
 
         Right-click an empty spot on the desktop, choose “Edit Widgets…”, \
         search for “App Meter” and drag it onto the desktop.

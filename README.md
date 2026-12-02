@@ -150,8 +150,9 @@ check on demand from the menu bar icon → **Check for Updates…**.
 
 ## Uninstall
 
-1. Toggle off **Launch at login** in the menu bar (if you enabled it) and quit
-   the widget
+1. Toggle off **Launch at login** in the menu bar (if you enabled it), quit
+   the app, and remove the widget from the desktop (right-click it → **Remove
+   Widget**)
 2. Remove **App Meter.app** from wherever you put it
 3. Optional cleanup — settings, report cache and Keychain items:
 

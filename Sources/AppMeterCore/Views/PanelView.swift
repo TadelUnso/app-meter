@@ -34,7 +34,7 @@ public struct PanelView: View {
             // fetching, or not running — "Fetching…" covers both honestly.
             FiguresView(
                 rows: fit.shown,
-                problems: snapshot?.problems ?? [],
+                problems: size.visibleProblems(snapshot?.problems ?? []),
                 isLoading: snapshot?.isLoading ?? true,
                 scale: scale
             )

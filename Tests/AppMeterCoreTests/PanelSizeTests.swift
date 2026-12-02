@@ -25,4 +25,16 @@ struct PanelSizeTests {
         let rows = Self.rows(9)
         #expect(PanelSize.large.fit(rows).shown == Array(rows.prefix(PanelSize.large.maxApps)))
     }
+
+    /// Problem lines are what overfilled the medium tile: it keeps one, and
+    /// says how many it dropped.
+    @Test func mediumKeepsOneProblemAndCountsTheRest() {
+        #expect(PanelSize.medium.visibleProblems([]) == [])
+        #expect(PanelSize.medium.visibleProblems(["a"]) == ["a"])
+        #expect(PanelSize.medium.visibleProblems(["a", "b", "c"]) == ["a (+2 more)"])
+    }
+
+    @Test func largeShowsEveryProblem() {
+        #expect(PanelSize.large.visibleProblems(["a", "b"]) == ["a", "b"])
+    }
 }

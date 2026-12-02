@@ -12,12 +12,30 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
     public let problems: [String]
     public let isLoading: Bool
     public let lastRefresh: Date?
+    /// Written by an `APP_METER_DEMO=1` run. The fixture figures belong on a
+    /// screenshot, never in the next real run's starting point.
+    public let isDemo: Bool
 
-    public init(rows: [AppRow], problems: [String], isLoading: Bool, lastRefresh: Date?) {
+    public init(rows: [AppRow], problems: [String], isLoading: Bool, lastRefresh: Date?, isDemo: Bool = false) {
         self.rows = rows
         self.problems = problems
         self.isLoading = isLoading
         self.lastRefresh = lastRefresh
+        self.isDemo = isDemo
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case rows, problems, isLoading, lastRefresh, isDemo
+    }
+
+    /// A file written before `isDemo` existed has no such key; it was real.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        rows = try container.decode([AppRow].self, forKey: .rows)
+        problems = try container.decode([String].self, forKey: .problems)
+        isLoading = try container.decode(Bool.self, forKey: .isLoading)
+        lastRefresh = try container.decodeIfPresent(Date.self, forKey: .lastRefresh)
+        isDemo = try container.decodeIfPresent(Bool.self, forKey: .isDemo) ?? false
     }
 
     /// A launching app knows nothing yet. Writing that out would blank a widget
@@ -27,6 +45,21 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
     /// the credentials were removed — and does get written.
     public var isWorthPublishing: Bool {
         !(isLoading && rows.isEmpty)
+    }
+
+    /// Whether writing this snapshot is worth one of WidgetKit's rationed
+    /// reloads. Anything the widget draws differently reloads at once. A move
+    /// of the refresh time alone — every poll, so 96 a day at the 15-minute
+    /// interval — reloads at most hourly: the widget's own timeline re-reads
+    /// the file every hour, so the footer can only over-state the age, never
+    /// pass stale figures off as fresh.
+    public func needsReload(after previous: WidgetSnapshot?, lastReload: Date?, now: Date) -> Bool {
+        guard let previous, let lastReload else { return true }
+        if rows != previous.rows || problems != previous.problems
+            || isLoading != previous.isLoading || isDemo != previous.isDemo {
+            return true
+        }
+        return now.timeIntervalSince(lastReload) >= 3600
     }
 }
 

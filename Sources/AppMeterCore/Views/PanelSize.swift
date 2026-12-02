@@ -25,6 +25,14 @@ public enum PanelSize: Equatable, Sendable {
         }
     }
 
+    /// The problem lines to draw. Two of them under one app's figures were
+    /// what overfilled the medium tile, so it keeps the first and counts the
+    /// rest; large has the room for all of them.
+    public func visibleProblems(_ problems: [String]) -> [String] {
+        guard self == .medium, problems.count > 1 else { return problems }
+        return ["\(problems[0]) (+\(problems.count - 1) more)"]
+    }
+
     /// The first `maxApps` rows, in the order given (the model sorts by name),
     /// and how many did not fit.
     public func fit(_ rows: [AppRow]) -> (shown: [AppRow], hidden: Int) {
