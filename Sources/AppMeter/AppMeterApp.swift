@@ -43,6 +43,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         installStatusItem()
 
+        if let previous = WidgetSnapshotStore.load() {
+            model.seed(from: previous)
+        }
         model.start()
         widgetSync.start()
 
@@ -82,12 +85,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// The widget's click target (`appmeter://settings`). With the menu bar
-    /// icon hidden by macOS, this is the only way left into Settings and Quit.
+    /// The widget's click target (`appmeter://menu`). macOS can decline to
+    /// show the menu bar icon — a full menu bar is enough — and then a click on
+    /// the widget is the only way left to Settings, updates or Quit.
     func application(_ application: NSApplication, open urls: [URL]) {
-        if urls.contains(where: { $0.scheme == "appmeter" && $0.host == "settings" }) {
-            openSettings()
+        if urls.contains(where: { $0.scheme == "appmeter" && $0.host == "menu" }) {
+            showMenuAtCursor()
         }
+    }
+
+    /// The status item's menu, popped up where the user just clicked.
+    ///
+    /// A fresh `NSMenu` per invocation, not the status item's: AppKit tracks a
+    /// menu that is currently open, and lending out the one already owned by
+    /// the status item invites the two presentations to fight over it.
+    private func showMenuAtCursor() {
+        let menu = NSMenu()
+        menu.delegate = self
+        // An accessory app is never the active application, and an unactivated
+        // menu swallows the first click that would otherwise pick an item.
+        NSApp.activate(ignoringOtherApps: true)
+        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
     }
 
     private static let addWidgetHelpShownKey = "addWidgetHelpShown"

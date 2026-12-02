@@ -39,8 +39,8 @@ the reports Apple and Google produce for you, using credentials you supply.
   not blank the other's numbers
 - A native desktop widget in two sizes: medium holds two apps, large holds
   six; any more are counted in a "+N more" line
-- Click the widget to open Settings — the way in when macOS hides the menu
-  bar icon
+- Click the widget to open the app's menu (Settings, updates, Quit) — the
+  way in when macOS hides the menu bar icon
 - The app fetches and the widget only draws: after the app quits the widget
   keeps the last figures and its "N min ago" line keeps counting
 - Launch at login toggle; no Dock icon

@@ -11,6 +11,10 @@ APPEX = $(DIST)/Contents/PlugIns/AppMeterWidgetExtension.appex
 # macOS will not load a widget from an ad-hoc signed bundle, so local builds
 # sign with a real identity. Override for another one: make app SIGN="…"
 SIGN ?= Apple Development
+# The hardened runtime turns on library validation, under which an ad-hoc main
+# binary may not load the ad-hoc Sparkle.framework: dyld refuses and the app
+# dies at launch. Only notarisation needs it, and that is release.yml's job.
+RUNTIME = $(if $(filter -,$(SIGN)),,--options runtime)
 
 .PHONY: run test app clean
 
@@ -39,8 +43,8 @@ app:
 	plutil -replace CFBundleShortVersionString -string "$$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)" "$(APPEX)/Contents/Info.plist"
 	plutil -replace CFBundleVersion -string "$$(plutil -extract CFBundleVersion raw Resources/Info.plist)" "$(APPEX)/Contents/Info.plist"
 	codesign --force --sign "$(SIGN)" "$(DIST)/Contents/Frameworks/Sparkle.framework"
-	codesign --force --options runtime --entitlements Resources/Widget.entitlements --sign "$(SIGN)" "$(APPEX)"
-	codesign --force --options runtime --entitlements Resources/App.entitlements --sign "$(SIGN)" "$(DIST)"
+	codesign --force $(RUNTIME) --entitlements Resources/Widget.entitlements --sign "$(SIGN)" "$(APPEX)"
+	codesign --force $(RUNTIME) --entitlements Resources/App.entitlements --sign "$(SIGN)" "$(DIST)"
 	@echo "Done: $(DIST)"
 
 clean:

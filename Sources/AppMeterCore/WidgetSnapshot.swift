@@ -22,8 +22,9 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
 
     /// A launching app knows nothing yet. Writing that out would blank a widget
     /// that still holds the previous run's figures, labelled with their age.
-    /// An empty answer after the first refresh is real — the credentials were
-    /// removed — and does get written.
+    /// After the first refresh an empty answer is real — the app starts from
+    /// the last snapshot (`FiguresModel.seed`), so it can only be empty when
+    /// the credentials were removed — and does get written.
     public var isWorthPublishing: Bool {
         !(isLoading && rows.isEmpty)
     }

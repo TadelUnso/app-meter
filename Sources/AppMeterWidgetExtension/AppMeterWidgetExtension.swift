@@ -48,9 +48,9 @@ struct AppMeterWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetSnapshotStore.widgetKind, provider: Provider()) { entry in
             EntryView(entry: entry)
-                // A click opens Settings: with the menu bar icon hidden by
-                // macOS, the widget is the only way left into the app.
-                .widgetURL(URL(string: "appmeter://settings"))
+                // A click opens the app's menu: with the menu bar icon hidden
+                // by macOS, the widget is the only way left into the app.
+                .widgetURL(URL(string: "appmeter://menu"))
                 // The palette is dark-only, so the panel is too, whatever the
                 // system appearance.
                 .containerBackground(Theme.panel, for: .widget)
