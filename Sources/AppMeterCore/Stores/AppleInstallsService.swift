@@ -22,8 +22,8 @@ public struct AppleInstalls: Sendable {
     /// short. A refresh can have more than one such thing, so a single optional
     /// string cannot say so.
     public let problems: [String]
-    /// False when the walk stopped before covering the whole plan — today, only
-    /// a rate limit does that. The caller needs this as a plain flag rather than
+    /// False when the walk stopped before covering the whole plan — a rate
+    /// limit or a server error on Apple's side does that. The caller needs this as a plain flag rather than
     /// having to recognise the rate-limit sentence inside `problems`.
     public let isComplete: Bool
 
@@ -87,6 +87,13 @@ public struct AppleInstallsService: Sendable {
                     // showing an incomplete total beats showing nothing: the next refresh picks
                     // up from the cache and gets further.
                     problems.append("App Store: Apple is rate-limiting this key, so the total is still filling in.")
+                    isComplete = false
+                    break
+                } catch let AppStoreConnectError.http(status, body) where status >= 500 {
+                    // An outage on Apple's side says nothing about the key or the
+                    // figures already counted, so it is handled like a rate limit:
+                    // keep what is cached, stop, and let the next refresh go on.
+                    problems.append("App Store: Apple's server answered \(status), the next refresh will try again. \(body)")
                     isComplete = false
                     break
                 }
