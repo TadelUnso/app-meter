@@ -9,24 +9,30 @@ private actor StubSource: SalesReportSource {
     private let knownApps: [String: AppStoreApp]
     private let listingFails: Bool
     private let rateLimitedAt: Set<String>
+    private let serverErrorAt: Set<String>
     private(set) var requested: [String] = []
 
     init(
         _ reports: [SalesPeriod: SalesReport],
         apps: [String: AppStoreApp] = [:],
         listingFails: Bool = false,
-        rateLimitedAt: Set<String> = []
+        rateLimitedAt: Set<String> = [],
+        serverErrorAt: Set<String> = []
     ) {
         self.reports = Dictionary(uniqueKeysWithValues: reports.map { ($0.key.cacheKey, $0.value) })
         self.knownApps = apps
         self.listingFails = listingFails
         self.rateLimitedAt = rateLimitedAt
+        self.serverErrorAt = serverErrorAt
     }
 
     func report(for period: SalesPeriod) async throws -> SalesReport? {
         requested.append(period.cacheKey)
         if rateLimitedAt.contains(period.cacheKey) {
             throw AppStoreConnectError.rateLimited
+        }
+        if serverErrorAt.contains(period.cacheKey) {
+            throw AppStoreConnectError.http(status: 500, body: "An unexpected error occurred on the server side.")
         }
         return reports[period.cacheKey]
     }
@@ -358,6 +364,22 @@ struct AppleInstallsServiceTests {
 
         #expect(installs.figures.first?.lifetime == 140)
         #expect(installs.problems.contains { $0.contains("rate") })
+        #expect(installs.isComplete == false)
+    }
+
+    /// An outage on Apple's side halfway through the walk. Like a rate limit it
+    /// says nothing about the key, so what was counted before it stays.
+    @Test func aServerErrorKeepsWhatWasAlreadyCounted() async throws {
+        let source = StubSource(
+            [.yearly(2024): Self.report(units: 100), .yearly(2025): Self.report(units: 40)],
+            serverErrorAt: [SalesPeriod.daily(year: 2026, month: 1, day: 1).cacheKey]
+        )
+
+        let installs = try await AppleInstallsService(client: source, history: Self.store())
+            .installs(now: Self.secondOfJanuary)
+
+        #expect(installs.figures.first?.lifetime == 140)
+        #expect(installs.problems.contains { $0.contains("500") })
         #expect(installs.isComplete == false)
     }
 

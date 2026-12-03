@@ -25,3 +25,33 @@ struct AppStoreConnectAppsTests {
         #expect(apps.count == 1)
     }
 }
+
+@Suite("App Store Connect error body")
+struct AppStoreConnectErrorBodyTests {
+    /// Apple's JSON:API error shape: the detail is what a person can read.
+    @Test func readsTheDetailOfTheFirstError() {
+        let body = """
+        {
+          "errors": [{
+            "status": "500",
+            "code": "UNEXPECTED_ERROR",
+            "title": "An unexpected error occurred.",
+            "detail": "An unexpected error occurred on the server side. If this issue continues, contact us."
+          }]
+        }
+        """
+        #expect(AppStoreConnectClient.errorMessage(from: Data(body.utf8))
+            == "An unexpected error occurred on the server side. If this issue continues, contact us.")
+    }
+
+    @Test func fallsBackToTheTitleWithoutADetail() {
+        let body = #"{"errors":[{"status":"500","title":"An unexpected error occurred."}]}"#
+        #expect(AppStoreConnectClient.errorMessage(from: Data(body.utf8)) == "An unexpected error occurred.")
+    }
+
+    /// A body that is not Apple's JSON (a proxy's HTML page) is still shown, cut short.
+    @Test func fallsBackToTheRawTextWhenItIsNotJSON() {
+        let body = String(repeating: "x", count: 300)
+        #expect(AppStoreConnectClient.errorMessage(from: Data(body.utf8)) == String(repeating: "x", count: 200))
+    }
+}

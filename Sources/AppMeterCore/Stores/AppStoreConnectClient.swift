@@ -102,10 +102,7 @@ public struct AppStoreConnectClient: Sendable {
         case 429:
             throw AppStoreConnectError.rateLimited
         default:
-            throw AppStoreConnectError.http(
-                status: http.statusCode,
-                body: String(data: data.prefix(500), encoding: .utf8) ?? "unreadable"
-            )
+            throw AppStoreConnectError.http(status: http.statusCode, body: Self.errorMessage(from: data))
         }
     }
 
@@ -152,10 +149,7 @@ public struct AppStoreConnectClient: Sendable {
         case 429:
             throw AppStoreConnectError.rateLimited
         default:
-            throw AppStoreConnectError.http(
-                status: http.statusCode,
-                body: String(data: data.prefix(500), encoding: .utf8) ?? "unreadable"
-            )
+            throw AppStoreConnectError.http(status: http.statusCode, body: Self.errorMessage(from: data))
         }
     }
 
@@ -177,6 +171,26 @@ public struct AppStoreConnectClient: Sendable {
             guard let bundleID = app.attributes.bundleId, !bundleID.isEmpty else { return }
             result[app.id] = AppStoreApp(bundleID: bundleID, name: app.attributes.name ?? bundleID)
         }
+    }
+
+    /// The readable part of an error response. Apple answers with JSON:API
+    /// errors, whose `detail` (or `title`) is a sentence; the raw JSON is not
+    /// something to put in front of a person. Anything else is shown as text,
+    /// cut short — the panel has one line or two for it.
+    static func errorMessage(from data: Data) -> String {
+        struct Body: Decodable {
+            struct Entry: Decodable {
+                let title: String?
+                let detail: String?
+            }
+            let errors: [Entry]
+        }
+
+        if let first = (try? JSONDecoder().decode(Body.self, from: data))?.errors.first,
+           let message = first.detail ?? first.title {
+            return message
+        }
+        return String(decoding: data.prefix(200), as: UTF8.self)
     }
 
     private func token() throws -> String {
