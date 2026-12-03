@@ -89,11 +89,24 @@ public struct AppleInstallsService: Sendable {
                     problems.append("App Store: Apple is rate-limiting this key, so the total is still filling in.")
                     isComplete = false
                     break
+                } catch let AppStoreConnectError.http(status, _)
+                    where status >= 500 && period.frequency == .daily && !SalesPeriods.isSettled(period, on: now) {
+                    // Apple answers 500, not 404, for a recent day whose report it
+                    // has not produced yet (seen on yesterday's report, refresh after
+                    // refresh). That is "not published", so it goes the 404 way below:
+                    // nothing cached — an unsettled day never is — and asked again
+                    // on the next refresh, without stopping the walk.
+                    report = nil
                 } catch let AppStoreConnectError.http(status, body) where status >= 500 {
                     // An outage on Apple's side says nothing about the key or the
                     // figures already counted, so it is handled like a rate limit:
                     // keep what is cached, stop, and let the next refresh go on.
-                    problems.append("App Store: Apple's server answered \(status), the next refresh will try again. \(body)")
+                    // Which report it was is named: an outage clears up on its own, but a
+                    // report Apple fails on every time would stop every walk at the same
+                    // spot, and only the period tells those two apart.
+                    problems.append(
+                        "App Store: Apple's server answered \(status) for the \(period.frequency.rawValue.lowercased()) report \(period.reportDate), the next refresh will try again. \(body)"
+                    )
                     isComplete = false
                     break
                 }

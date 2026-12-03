@@ -371,16 +371,36 @@ struct AppleInstallsServiceTests {
     /// says nothing about the key, so what was counted before it stays.
     @Test func aServerErrorKeepsWhatWasAlreadyCounted() async throws {
         let source = StubSource(
-            [.yearly(2024): Self.report(units: 100), .yearly(2025): Self.report(units: 40)],
-            serverErrorAt: [SalesPeriod.daily(year: 2026, month: 1, day: 1).cacheKey]
+            [.yearly(2023): Self.report(units: 100), .yearly(2024): Self.report(units: 40)],
+            serverErrorAt: [SalesPeriod.yearly(2025).cacheKey]
         )
 
         let installs = try await AppleInstallsService(client: source, history: Self.store())
             .installs(now: Self.secondOfJanuary)
 
         #expect(installs.figures.first?.lifetime == 140)
-        #expect(installs.problems.contains { $0.contains("500") })
+        #expect(installs.problems.contains { $0.contains("500") && $0.contains("yearly report 2025") })
         #expect(installs.isComplete == false)
+    }
+
+    /// Apple answers 500 rather than 404 for a recent day whose report it has
+    /// not produced yet. That is "not published", not an outage: the walk goes
+    /// on, nothing is cached, and the day is asked again next refresh.
+    @Test func aServerErrorOnAnUnsettledDayIsTreatedAsNotPublishedYet() async throws {
+        let yesterday = SalesPeriod.daily(year: 2026, month: 1, day: 1)
+        let source = StubSource(
+            [.yearly(2025): Self.report(units: 40), .daily(year: 2026, month: 1, day: 2): Self.report(units: 2)],
+            serverErrorAt: [yesterday.cacheKey]
+        )
+        let history = Self.store()
+
+        let installs = try await AppleInstallsService(client: source, history: history)
+            .installs(now: Self.secondOfJanuary)
+
+        #expect(installs.figures.first?.lifetime == 42)
+        #expect(installs.problems.isEmpty)
+        #expect(installs.isComplete == true)
+        #expect(await history.units(for: yesterday) == nil)
     }
 
     /// The ordinary case: nothing cut the walk short, so the result is complete.
