@@ -6,16 +6,16 @@
         <description>Install counts desktop widget for macOS</description>
         <language>en</language>
         <item>
-            <title>App Meter 0.2.1</title>
-            <pubDate>Thu, 03 Dec 2026 13:40:19 +0000</pubDate>
-            <sparkle:version>5</sparkle:version>
-            <sparkle:shortVersionString>0.2.1</sparkle:shortVersionString>
+            <title>App Meter 0.2.2</title>
+            <pubDate>Wed, 16 Dec 2026 11:01:12 +0000</pubDate>
+            <sparkle:version>6</sparkle:version>
+            <sparkle:shortVersionString>0.2.2</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
             <enclosure
-                url="https://github.com/TadelUnso/app-meter/releases/download/v0.2.1/AppMeter.dmg"
-                length="2284300"
+                url="https://github.com/TadelUnso/app-meter/releases/download/v0.2.2/AppMeter.dmg"
+                length="2287350"
                 type="application/octet-stream"
-                sparkle:edSignature="nqNbwF85hnc77IuYbFCyp1ybQ+AUkZj/Jhbfep8cdUCCoOq1YOdu9KSHCPUq76wiWhdfRaZoW5vt3xKImxh4BA=="
+                sparkle:edSignature="2tFXv95w6a8hZJJsp/AO3Abz1zBQCmcn64tA1z7cKCOwz5oExuv4CLI3G3t/ELLnagxCzHk6jI2d7I1yMSHGCw=="
             />
         </item>
     </channel>
