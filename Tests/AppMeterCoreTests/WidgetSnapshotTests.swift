@@ -152,4 +152,18 @@ struct WidgetSnapshotDemoAndReloadTests {
         #expect(!new.needsReload(after: old, lastReload: Self.t0, now: Self.t0 + 900))
         #expect(new.needsReload(after: old, lastReload: Self.t0, now: Self.t0 + 3600))
     }
+
+    /// The app polls at most every 6 hours; a refresh twice that old means
+    /// nobody is polling — the app is not running, or both stores keep failing.
+    @Test func aRefreshOlderThanTwelveHoursIsStale() {
+        let at = Date(timeIntervalSince1970: 1_700_000_000)
+        let snapshot = WidgetSnapshot(rows: [], problems: [], isLoading: false, lastRefresh: at)
+        #expect(!snapshot.isStale(now: at + 12 * 3600 - 1))
+        #expect(snapshot.isStale(now: at + 12 * 3600))
+    }
+
+    @Test func aSnapshotNeverRefreshedIsNotStale() {
+        let snapshot = WidgetSnapshot(rows: [], problems: [], isLoading: true, lastRefresh: nil)
+        #expect(!snapshot.isStale(now: .now))
+    }
 }

@@ -47,6 +47,18 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
         !(isLoading && rows.isEmpty)
     }
 
+    /// Whether the figures have gone unrefreshed for long enough that nobody
+    /// is polling any more. Twice the slowest interval Settings offers (6 h):
+    /// past that the app is not running — a restart without launch at login —
+    /// or both stores keep failing. The widget cannot fetch on its own, so it
+    /// has to say so instead of quietly showing an ever-growing age.
+    public func isStale(now: Date) -> Bool {
+        guard let lastRefresh else { return false }
+        return now.timeIntervalSince(lastRefresh) >= Self.staleAfter
+    }
+
+    static let staleAfter: TimeInterval = 12 * 3600
+
     /// Whether writing this snapshot is worth one of WidgetKit's rationed
     /// reloads. Anything the widget draws differently reloads at once. A move
     /// of the refresh time alone — every poll, so 96 a day at the 15-minute
