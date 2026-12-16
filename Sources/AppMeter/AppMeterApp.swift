@@ -42,6 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.accessory) // no Dock icon
 
         installStatusItem()
+        enableLaunchAtLoginOnce()
 
         // Demo mode leaves lastRefresh nil on purpose; a seeded real refresh
         // time would put a freshness line under the fixture figures.
@@ -111,6 +112,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private static let addWidgetHelpShownKey = "addWidgetHelpShown"
+    private static let launchAtLoginDefaultAppliedKey = "launchAtLoginDefaultApplied"
+
+    /// The widget only shows what this app fetches, so an app that does not
+    /// come back after a restart leaves the widget frozen on old figures.
+    /// Launch at login is therefore on by default — set once, so a user who
+    /// turns it off in the menu keeps it off.
+    private func enableLaunchAtLoginOnce() {
+        guard !UserDefaults.standard.bool(forKey: Self.launchAtLoginDefaultAppliedKey) else { return }
+        UserDefaults.standard.set(true, forKey: Self.launchAtLoginDefaultAppliedKey)
+        guard SMAppService.mainApp.status == .notRegistered else { return }
+        do {
+            try SMAppService.mainApp.register()
+        } catch {
+            NSLog("[login] default registration failed: %@", error.localizedDescription)
+        }
+    }
 
     @objc private func showAddWidgetHelp() {
         let alert = NSAlert()

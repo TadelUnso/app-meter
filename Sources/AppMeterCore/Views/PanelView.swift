@@ -68,9 +68,10 @@ public struct PanelView: View {
                 }
                 Spacer(minLength: 0)
                 if let lastRefresh {
-                    Text(Fmt.age(lastRefresh, now: now))
+                    let stale = snapshot?.isStale(now: now) == true
+                    Text(stale ? "\(Fmt.age(lastRefresh, now: now)) · open App Meter" : Fmt.age(lastRefresh, now: now))
                         .font(Theme.caption(scale: scale))
-                        .foregroundStyle(Theme.dim)
+                        .foregroundStyle(stale ? Theme.warning : Theme.dim)
                         .lineLimit(1)
                 }
             }
