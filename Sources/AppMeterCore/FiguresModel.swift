@@ -203,8 +203,9 @@ public final class FiguresModel: ObservableObject {
         return Set(appStore.keys).union(googlePlay.keys).map { id in
             AppRow(
                 id: id,
-                // The App Store name is a real title; Play only ever knows the package.
-                name: appStore[id]?.name ?? googlePlay[id]?.name ?? id,
+                // The App Store name is a real title; Play only ever knows the
+                // package, so its telling part stands in for one.
+                name: appStore[id]?.name ?? googlePlay[id].map { Fmt.appName(package: $0.name) } ?? id,
                 appStore: appStore[id],
                 googlePlay: googlePlay[id]
             )

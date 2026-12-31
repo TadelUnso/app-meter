@@ -6,9 +6,10 @@ struct FiguresView: View {
     let rows: [AppRow]
     let problems: [String]
     let isLoading: Bool
-    let scale: Double
+    let size: PanelSize
 
-    private var mode: LayoutMode { LayoutMode.mode(for: rows.count) }
+    private var scale: Double { size.scale }
+    private var mode: LayoutMode { LayoutMode.mode(for: rows.count, size: size) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10 * scale) {
@@ -119,6 +120,10 @@ private struct AppLine: View {
             figure(row.appStore)
             figure(row.googlePlay)
         }
+        // `minimumScaleFactor` lets a text shrink to fit its height too, and
+        // the stack around it takes that offer: without this the figures are
+        // drawn at half size with room to spare.
+        .fixedSize(horizontal: false, vertical: true)
         .padding(.vertical, 5 * scale)
         .padding(.horizontal, 10 * scale)
         .background(
@@ -133,13 +138,13 @@ private struct AppLine: View {
         HStack(spacing: 4 * scale) {
             if let figures {
                 Text(Fmt.installs(figures.lifetime))
-                    .font(Theme.caption(scale: scale))
+                    .font(Theme.title(scale: scale))
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
 
                 Text(Fmt.delta(figures.today))
-                    .font(Theme.label(scale: scale))
+                    .font(Theme.caption(scale: scale))
                     .foregroundStyle(figures.today > 0 ? Theme.accent : Theme.dim)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
@@ -170,6 +175,8 @@ private struct AppCard: View {
                 StoreLine(figures: googlePlay, scale: scale)
             }
         }
+        // See `AppLine`: a problem line below must not shrink the figures.
+        .fixedSize(horizontal: false, vertical: true)
         .padding(12 * scale)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(

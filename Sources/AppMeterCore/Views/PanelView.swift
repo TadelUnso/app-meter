@@ -22,8 +22,16 @@ public struct PanelView: View {
     private var rows: [AppRow] { snapshot?.rows ?? [] }
 
     public var body: some View {
+        if size == .small {
+            SmallPanelView(snapshot: snapshot, now: now)
+        } else {
+            panel
+        }
+    }
+
+    private var panel: some View {
         let fit = size.fit(rows)
-        VStack(alignment: .leading, spacing: 10 * scale) {
+        return VStack(alignment: .leading, spacing: 10 * scale) {
             Text(LayoutMode.title(for: rows))
                 .font(Theme.title(scale: scale))
                 .foregroundStyle(Theme.text)
@@ -36,32 +44,27 @@ public struct PanelView: View {
                 rows: fit.shown,
                 problems: size.visibleProblems(snapshot?.problems ?? []),
                 isLoading: snapshot?.isLoading ?? true,
-                scale: scale
+                size: size
             )
 
-            if fit.hidden > 0 {
-                Text("+\(fit.hidden) more")
-                    .font(Theme.caption(scale: scale))
-                    .foregroundStyle(Theme.dim)
-            }
-
             Spacer(minLength: 0)
-            footer
+            footer(hidden: fit.hidden)
         }
         .padding(14 * scale)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    /// The combined total leading, the freshness trailing — the same footer the
-    /// desktop panel had.
+    /// The combined total leading, the freshness trailing. The total is for one
+    /// app only, so its place is free for the count of apps left out — which
+    /// has no line of its own to spare on a medium tile showing a problem.
     @ViewBuilder
-    private var footer: some View {
-        let combinedTotal = LayoutMode.combinedTotal(for: rows)
+    private func footer(hidden: Int) -> some View {
+        let leading = hidden > 0 ? "+\(hidden) more" : LayoutMode.combinedTotal(for: rows)
         let lastRefresh = snapshot?.lastRefresh
-        if combinedTotal != nil || lastRefresh != nil {
+        if leading != nil || lastRefresh != nil {
             HStack(spacing: 8 * scale) {
-                if let combinedTotal {
-                    Text(combinedTotal)
+                if let leading {
+                    Text(leading)
                         .font(Theme.caption(scale: scale))
                         .foregroundStyle(Theme.dim)
                         .lineLimit(1)

@@ -35,11 +35,15 @@ struct EntryView: View {
     @Environment(\.widgetFamily) private var family
 
     var body: some View {
-        PanelView(
-            snapshot: entry.snapshot,
-            size: family == .systemLarge ? .large : .medium,
-            now: entry.date
-        )
+        PanelView(snapshot: entry.snapshot, size: size, now: entry.date)
+    }
+
+    private var size: PanelSize {
+        switch family {
+        case .systemSmall: .small
+        case .systemLarge: .large
+        default: .medium
+        }
     }
 }
 
@@ -58,7 +62,7 @@ struct AppMeterWidget: Widget {
         }
         .configurationDisplayName("App Meter")
         .description("Install counts from the App Store and Google Play.")
-        .supportedFamilies([.systemMedium, .systemLarge])
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
         // The panel lays out its own inset, drawn for the full tile.
         .contentMarginsDisabled()
     }
