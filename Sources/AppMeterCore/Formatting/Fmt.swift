@@ -28,6 +28,15 @@ public enum Fmt {
         }
     }
 
+    /// The part of a package name that tells apps apart: "one.subnesio.app"
+    /// reads "subnesio". Drops the leading domain and a trailing "app".
+    public static func appName(package: String) -> String {
+        var parts = package.split(separator: ".")
+        if parts.count > 1 { parts.removeFirst() }
+        if parts.count > 1, parts.last == "app" { parts.removeLast() }
+        return parts.isEmpty ? package : parts.joined(separator: ".")
+    }
+
     /// The day a figure covers, in the panel's one and only date form.
     /// UTC because that is the zone the stores date their reports in.
     public static func day(_ date: Date) -> String {

@@ -45,11 +45,12 @@ struct FiguresModelTests {
     }
 
     /// A Play-only row has nothing better than its package to show.
-    @Test func aPlayOnlyRowFallsBackToItsPackageAsTheName() {
+    @Test func aPlayOnlyRowIsNamedAfterItsPackage() {
         let rows = FiguresModel.rows([
             .googlePlay: [Self.app("com.example.app", .googlePlay, id: "com.example.app")],
         ])
-        #expect(rows[0].name == "com.example.app")
+        #expect(rows[0].name == "example")
+        #expect(rows[0].id == "com.example.app")
     }
 
     /// The App Store name is the human one, so it wins over Play's package

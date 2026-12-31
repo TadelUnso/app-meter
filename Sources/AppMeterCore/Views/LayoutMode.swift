@@ -2,7 +2,7 @@ import Foundation
 
 /// How the panel arranges itself for a given number of apps.
 ///
-/// Deliberately a pure function of the count and nothing else: the layout must
+/// Deliberately a pure function of the count and the widget size: the layout must
 /// not depend on whether the figures have arrived yet, or the panel would
 /// reshuffle itself on every refresh.
 public enum LayoutMode: Equatable {
@@ -10,20 +10,20 @@ public enum LayoutMode: Equatable {
     case empty
     /// One app, one card per store, figures as large as they go.
     case single
-    /// Two to four apps, one card each in a 2-column grid.
+    /// A few apps, one card each in a 2-column grid.
     case grid
-    /// Five or more: a row per app, two figure columns.
+    /// `PanelSize.rowsFrom` or more: a row per app, two figure columns.
     case rows
 
     /// Cards per row in `.grid`. One number so the view and its tests cannot
     /// disagree about it.
     public static let gridColumns = 2
 
-    public static func mode(for count: Int) -> LayoutMode {
+    public static func mode(for count: Int, size: PanelSize) -> LayoutMode {
         switch count {
         case ..<1: .empty
         case 1: .single
-        case 2...4: .grid
+        case 2..<size.rowsFrom: .grid
         default: .rows
         }
     }

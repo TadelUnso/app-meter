@@ -30,6 +30,18 @@ struct FmtTests {
         #expect(Fmt.delta(value) == expected)
     }
 
+    @Test("keeps the telling part of a package name", arguments: [
+        ("one.subnesio.app", "subnesio"),
+        ("com.nomnommeter.app", "nomnommeter"),
+        ("com.example.finder", "example.finder"),
+        ("com.app", "app"),
+        ("Finder", "Finder"),
+        ("", ""),
+    ])
+    func appName(package: String, expected: String) {
+        #expect(Fmt.appName(package: package) == expected)
+    }
+
     /// Grouping is built from the magnitude precisely so this does not overflow.
     @Test func intMinDoesNotTrap() {
         #expect(Fmt.installs(Int.min).hasPrefix("-9"))

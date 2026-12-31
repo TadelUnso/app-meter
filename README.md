@@ -37,8 +37,8 @@ the reports Apple and Google produce for you, using credentials you supply.
 - Either store works on its own — configure only the one you publish to
 - Errors ride under the figures, never in place of them: one store failing does
   not blank the other's numbers
-- A native desktop widget in two sizes: medium holds two apps, large holds
-  six; any more are counted in a "+N more" line
+- A native desktop widget in three sizes: small and medium hold three apps,
+  large holds six; any more are counted in a "+N more" line
 - Click the widget to open the app's menu (Settings, updates, Quit) — the
   way in when macOS hides the menu bar icon
 - The app fetches and the widget only draws: after the app quits the widget
@@ -64,7 +64,7 @@ open "dist/App Meter.app"   # or move it to /Applications
 ```
 
 Then add the widget: right-click an empty spot on the desktop, choose **Edit
-Widgets…**, search for **App Meter** and drag the medium or large size onto
+Widgets…**, search for **App Meter** and drag the size you want onto
 the desktop. Keep the app running — it fetches the figures the widget shows.
 
 ## Setup

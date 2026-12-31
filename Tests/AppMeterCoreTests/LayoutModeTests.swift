@@ -14,13 +14,20 @@ struct LayoutModeTests {
         (50, .rows),
     ])
     func mode(count: Int, expected: LayoutMode) {
-        #expect(LayoutMode.mode(for: count) == expected)
+        #expect(LayoutMode.mode(for: count, size: .large) == expected)
+    }
+
+    /// Medium has one row of cards; a third app must not fall off the tile.
+    @Test func mediumSwitchesToRowsAtThreeApps() {
+        #expect(LayoutMode.mode(for: 1, size: .medium) == .single)
+        #expect(LayoutMode.mode(for: 2, size: .medium) == .grid)
+        #expect(LayoutMode.mode(for: 3, size: .medium) == .rows)
     }
 
     /// A negative count cannot arrive from the config store, but the switch has
     /// to be total and the empty panel is the only sane answer.
     @Test func negativeCountIsEmpty() {
-        #expect(LayoutMode.mode(for: -1) == .empty)
+        #expect(LayoutMode.mode(for: -1, size: .medium) == .empty)
     }
 
     @Test func chunksSplitsEvenly() {
